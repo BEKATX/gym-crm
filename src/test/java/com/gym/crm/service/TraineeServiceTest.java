@@ -1,0 +1,166 @@
+package com.gym.crm.service;
+
+import com.gym.crm.dao.TraineeDAO;
+import com.gym.crm.dao.TrainerDAO;
+import com.gym.crm.model.Trainee;
+import com.gym.crm.model.Trainer;
+import com.gym.crm.model.User;
+import com.gym.crm.util.ProfileUtils;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+public class TraineeServiceTest {
+
+    @Mock private TraineeDAO traineeDAO;
+    @Mock private TrainerDAO trainerDAO;
+    @Mock private ProfileUtils profileUtils;
+
+    @InjectMocks private TraineeService traineeService;
+
+    private Trainee sampleTrainee;
+
+    @BeforeEach
+    void setUp() {
+        traineeService.setTraineeDAO(traineeDAO);
+        traineeService.setTrainerDAO(trainerDAO);
+        traineeService.setProfileUtils(profileUtils);
+
+        User user = new User();
+        user.setFirstName("John");
+        user.setLastName("Doe");
+        user.setPassword("oldPass");
+
+        sampleTrainee = new Trainee();
+        sampleTrainee.setUser(user);
+    }
+
+    @Test
+    void testCreateTrainee() {
+        when(traineeDAO.findAll()).thenReturn(new ArrayList<>());
+        when(trainerDAO.findAll()).thenReturn(new ArrayList<>());
+        when(profileUtils.generateUsername(anyString(), anyString(), anyList())).thenReturn("John.Doe");
+        when(profileUtils.generatePassword()).thenReturn("randomPass123");
+        when(traineeDAO.save(any(Trainee.class))).thenReturn(sampleTrainee);
+
+        Trainee result = traineeService.createTrainee(sampleTrainee);
+
+        assertNotNull(result);
+        assertEquals("John.Doe", result.getUser().getUsername());
+        assertEquals("randomPass123", result.getUser().getPassword());
+        assertTrue(result.getUser().isActive());
+    }
+
+    @Test
+    void testSelectTraineeByUsername() {
+        when(traineeDAO.findByUsername("John.Doe")).thenReturn(sampleTrainee);
+        Trainee result = traineeService.selectTraineeByUsername("John.Doe");
+        assertNotNull(result);
+        assertEquals("John", result.getUser().getFirstName());
+    }
+
+    @Test
+    void testAuthenticate_Success() {
+        sampleTrainee.getUser().setUsername("John.Doe");
+        when(traineeDAO.findByUsername("John.Doe")).thenReturn(sampleTrainee);
+        assertTrue(traineeService.authenticate("John.Doe", "oldPass"));
+    }
+
+    @Test
+    void testAuthenticate_Fail() {
+        when(traineeDAO.findByUsername("John.Doe")).thenReturn(null);
+        assertFalse(traineeService.authenticate("John.Doe", "wrongPass"));
+    }
+
+    @Test
+    void testDeleteTraineeByUsername() {
+        when(traineeDAO.findByUsername("John.Doe")).thenReturn(sampleTrainee);
+        doNothing().when(traineeDAO).delete(sampleTrainee);
+
+        traineeService.deleteTraineeByUsername("John.Doe");
+
+        verify(traineeDAO, times(1)).delete(sampleTrainee);
+    }
+
+    @Test
+    void testDeleteTraineeByUsername_NotFound() {
+        when(traineeDAO.findByUsername("NotFound")).thenReturn(null);
+        traineeService.deleteTraineeByUsername("NotFound");
+        verify(traineeDAO, never()).delete(any());
+    }
+
+    @Test
+    void testChangePassword() {
+        when(traineeDAO.findByUsername("John.Doe")).thenReturn(sampleTrainee);
+        when(traineeDAO.save(sampleTrainee)).thenReturn(sampleTrainee);
+
+        traineeService.changePassword("John.Doe", "newPass");
+
+        assertEquals("newPass", sampleTrainee.getUser().getPassword());
+    }
+
+    @Test
+    void testChangePassword_NotFound() {
+        when(traineeDAO.findByUsername("NotFound")).thenReturn(null);
+        traineeService.changePassword("NotFound", "newPass");
+        verify(traineeDAO, never()).save(any());
+    }
+
+    @Test
+    void testToggleActivation() {
+        when(traineeDAO.findByUsername("John.Doe")).thenReturn(sampleTrainee);
+        when(traineeDAO.save(sampleTrainee)).thenReturn(sampleTrainee);
+
+        traineeService.toggleActivation("John.Doe", false);
+
+        assertFalse(sampleTrainee.getUser().isActive());
+    }
+
+    @Test
+    void testToggleActivation_NotFound() {
+        when(traineeDAO.findByUsername("NotFound")).thenReturn(null);
+        traineeService.toggleActivation("NotFound", false);
+        verify(traineeDAO, never()).save(any());
+    }
+
+    @Test
+    void testGetUnassignedActiveTrainers() {
+        List<Trainer> activeTrainers = new ArrayList<>();
+        when(traineeDAO.findUnassignedActiveTrainers("John.Doe")).thenReturn(activeTrainers);
+
+        List<Trainer> result = traineeService.getUnassignedActiveTrainers("John.Doe");
+        assertNotNull(result);
+        verify(traineeDAO, times(1)).findUnassignedActiveTrainers("John.Doe");
+    }
+
+    @Test
+    void testUpdateTraineeTrainersList() {
+        when(traineeDAO.findByUsername("John.Doe")).thenReturn(sampleTrainee);
+        Trainer trainer1 = new Trainer();
+        when(trainerDAO.findByUsername("Trainer1")).thenReturn(trainer1);
+        when(trainerDAO.findByUsername("Trainer2")).thenReturn(null); // Tests the null trainer branch
+
+        traineeService.updateTraineeTrainersList("John.Doe", List.of("Trainer1", "Trainer2"));
+
+        assertEquals(1, sampleTrainee.getTrainers().size());
+        verify(traineeDAO, times(1)).save(sampleTrainee);
+    }
+
+    @Test
+    void testUpdateTraineeTrainersList_TraineeNotFound() {
+        when(traineeDAO.findByUsername("NotFound")).thenReturn(null);
+        traineeService.updateTraineeTrainersList("NotFound", List.of("Trainer1"));
+        verify(traineeDAO, never()).save(any());
+    }
+}

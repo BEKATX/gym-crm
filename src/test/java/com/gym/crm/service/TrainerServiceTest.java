@@ -1,0 +1,120 @@
+package com.gym.crm.service;
+
+import com.gym.crm.dao.TraineeDAO;
+import com.gym.crm.dao.TrainerDAO;
+import com.gym.crm.model.Trainer;
+import com.gym.crm.model.User;
+import com.gym.crm.util.ProfileUtils;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.ArrayList;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+public class TrainerServiceTest {
+
+    @Mock private TrainerDAO trainerDAO;
+    @Mock private TraineeDAO traineeDAO;
+    @Mock private ProfileUtils profileUtils;
+
+    @InjectMocks private TrainerService trainerService;
+
+    private Trainer sampleTrainer;
+
+    @BeforeEach
+    void setUp() {
+        trainerService.setTrainerDAO(trainerDAO);
+        trainerService.setTraineeDAO(traineeDAO);
+        trainerService.setProfileUtils(profileUtils);
+
+        User user = new User();
+        user.setFirstName("Jane");
+        user.setLastName("Smith");
+        user.setPassword("oldPass");
+
+        sampleTrainer = new Trainer();
+        sampleTrainer.setUser(user);
+    }
+
+    @Test
+    void testCreateTrainer() {
+        when(trainerDAO.findAll()).thenReturn(new ArrayList<>());
+        when(traineeDAO.findAll()).thenReturn(new ArrayList<>());
+        when(profileUtils.generateUsername(anyString(), anyString(), anyList())).thenReturn("Jane.Smith");
+        when(profileUtils.generatePassword()).thenReturn("randomPass123");
+        when(trainerDAO.save(any(Trainer.class))).thenReturn(sampleTrainer);
+
+        Trainer result = trainerService.createTrainer(sampleTrainer);
+
+        assertNotNull(result);
+        assertEquals("Jane.Smith", result.getUser().getUsername());
+        assertEquals("randomPass123", result.getUser().getPassword());
+        assertTrue(result.getUser().isActive());
+    }
+
+    @Test
+    void testSelectTrainerByUsername() {
+        when(trainerDAO.findByUsername("Jane.Smith")).thenReturn(sampleTrainer);
+        Trainer result = trainerService.selectTrainerByUsername("Jane.Smith");
+        assertNotNull(result);
+        assertEquals("Jane", result.getUser().getFirstName());
+    }
+
+    @Test
+    void testAuthenticate_Success() {
+        sampleTrainer.getUser().setUsername("Jane.Smith");
+        when(trainerDAO.findByUsername("Jane.Smith")).thenReturn(sampleTrainer);
+        assertTrue(trainerService.authenticate("Jane.Smith", "oldPass"));
+    }
+
+    @Test
+    void testAuthenticate_Fail() {
+        when(trainerDAO.findByUsername("Jane.Smith")).thenReturn(null);
+        assertFalse(trainerService.authenticate("Jane.Smith", "wrongPass"));
+    }
+
+    @Test
+    void testUpdateTrainer() {
+        when(trainerDAO.save(sampleTrainer)).thenReturn(sampleTrainer);
+        Trainer result = trainerService.updateTrainer(sampleTrainer);
+        assertNotNull(result);
+    }
+
+    @Test
+    void testChangePassword() {
+        when(trainerDAO.findByUsername("Jane.Smith")).thenReturn(sampleTrainer);
+        when(trainerDAO.save(sampleTrainer)).thenReturn(sampleTrainer);
+        trainerService.changePassword("Jane.Smith", "newPass");
+        assertEquals("newPass", sampleTrainer.getUser().getPassword());
+    }
+
+    @Test
+    void testChangePassword_NotFound() {
+        when(trainerDAO.findByUsername("NotFound")).thenReturn(null);
+        trainerService.changePassword("NotFound", "newPass");
+        verify(trainerDAO, never()).save(any());
+    }
+
+    @Test
+    void testToggleActivation() {
+        when(trainerDAO.findByUsername("Jane.Smith")).thenReturn(sampleTrainer);
+        when(trainerDAO.save(sampleTrainer)).thenReturn(sampleTrainer);
+        trainerService.toggleActivation("Jane.Smith", false);
+        assertFalse(sampleTrainer.getUser().isActive());
+    }
+
+    @Test
+    void testToggleActivation_NotFound() {
+        when(trainerDAO.findByUsername("NotFound")).thenReturn(null);
+        trainerService.toggleActivation("NotFound", false);
+        verify(trainerDAO, never()).save(any());
+    }
+}
