@@ -1,5 +1,8 @@
 package com.gym.crm.config;
 
+import com.gym.crm.model.Trainee;
+import com.gym.crm.model.Trainer;
+import com.gym.crm.model.Training;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
@@ -14,9 +17,15 @@ import javax.sql.DataSource;
 import java.util.Properties;
 
 @Configuration
-@ComponentScan("com.gym.crm")
+@ComponentScan(
+        basePackages = "com.gym.crm",
+        excludeFilters = @ComponentScan.Filter(
+                type = FilterType.ANNOTATION,
+                classes = org.springframework.web.servlet.config.annotation.EnableWebMvc.class
+        )
+) // FIXED: Excludes Webmvc configs to allow Main.java to run cleanly without a ServletContext
 @PropertySource("classpath:application.properties")
-@EnableTransactionManagement // Requirement: Enable Spring transaction management
+@EnableTransactionManagement
 public class AppConfig {
 
     @Value("${db.driver}") private String driverClassName;
