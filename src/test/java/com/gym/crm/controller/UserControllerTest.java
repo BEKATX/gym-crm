@@ -3,6 +3,7 @@ package com.gym.crm.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gym.crm.dto.ChangePasswordRequest;
 import com.gym.crm.facade.GymFacade;
+import com.gym.crm.monitoring.MonitoringService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,11 +23,10 @@ class UserControllerTest {
 
     private MockMvc mockMvc;
 
-    @Mock
-    private GymFacade gymFacade;
+    @Mock private GymFacade gymFacade;
+    @Mock private MonitoringService monitoringService; // Mocked
 
-    @InjectMocks
-    private UserController userController;
+    @InjectMocks private UserController userController;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -39,10 +39,14 @@ class UserControllerTest {
 
     @Test
     void testLogin() throws Exception {
+        doNothing().when(monitoringService).incrementLoginAttempts();
+
         mockMvc.perform(get("/api/users/login")
                         .requestAttr("authenticatedUser", "John.Doe")
                         .requestAttr("authenticatedPass", "pass"))
                 .andExpect(status().isOk());
+
+        verify(monitoringService, times(1)).incrementLoginAttempts();
     }
 
     @Test

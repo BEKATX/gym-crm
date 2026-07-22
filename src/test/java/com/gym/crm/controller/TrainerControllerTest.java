@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gym.crm.dto.*;
 import com.gym.crm.facade.GymFacade;
 import com.gym.crm.model.*;
+import com.gym.crm.monitoring.MonitoringService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,11 +29,10 @@ class TrainerControllerTest {
 
     private MockMvc mockMvc;
 
-    @Mock
-    private GymFacade gymFacade;
+    @Mock private GymFacade gymFacade;
+    @Mock private MonitoringService monitoringService; // Mocked
 
-    @InjectMocks
-    private TrainerController trainerController;
+    @InjectMocks private TrainerController trainerController;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -64,6 +64,7 @@ class TrainerControllerTest {
         trainer.setSpecialization(type);
 
         when(gymFacade.createTrainer(any(Trainer.class))).thenReturn(trainer);
+        doNothing().when(monitoringService).incrementRegistrations();
 
         mockMvc.perform(post("/api/trainers")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -71,6 +72,8 @@ class TrainerControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("Jane.Smith"))
                 .andExpect(jsonPath("$.password").value("pass"));
+
+        verify(monitoringService, times(1)).incrementRegistrations();
     }
 
     @Test

@@ -3,7 +3,8 @@ package com.gym.crm.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gym.crm.dto.*;
 import com.gym.crm.facade.GymFacade;
-import com.gym.crm.model.*;
+import com.gym.crm.model.*; // This imports Trainer, Trainee, User, and Training!
+import com.gym.crm.monitoring.MonitoringService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,11 +30,10 @@ class TraineeControllerTest {
 
     private MockMvc mockMvc;
 
-    @Mock
-    private GymFacade gymFacade;
+    @Mock private GymFacade gymFacade;
+    @Mock private MonitoringService monitoringService; // Mocked
 
-    @InjectMocks
-    private TraineeController traineeController;
+    @InjectMocks private TraineeController traineeController;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -44,7 +44,7 @@ class TraineeControllerTest {
 
         mockMvc = MockMvcBuilders.standaloneSetup(traineeController)
                 .setControllerAdvice(new GlobalExceptionHandler())
-                .setValidator(validator) // Enables spring validation in MockMvc context
+                .setValidator(validator)
                 .build();
     }
 
@@ -61,6 +61,7 @@ class TraineeControllerTest {
         trainee.setUser(user);
 
         when(gymFacade.createTrainee(any(Trainee.class))).thenReturn(trainee);
+        doNothing().when(monitoringService).incrementRegistrations();
 
         mockMvc.perform(post("/api/trainees")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -68,11 +69,13 @@ class TraineeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("John.Doe"))
                 .andExpect(jsonPath("$.password").value("pass"));
+
+        verify(monitoringService, times(1)).incrementRegistrations();
     }
 
     @Test
     void testRegisterTrainee_ValidationFail_ReturnsBadRequest() throws Exception {
-        TraineeRegistrationRequest request = new TraineeRegistrationRequest(); // Blank fields trigger bad request
+        TraineeRegistrationRequest request = new TraineeRegistrationRequest();
 
         mockMvc.perform(post("/api/trainees")
                         .contentType(MediaType.APPLICATION_JSON)

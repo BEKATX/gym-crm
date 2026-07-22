@@ -2,6 +2,7 @@ package com.gym.crm.controller;
 
 import com.gym.crm.dto.ChangePasswordRequest;
 import com.gym.crm.facade.GymFacade;
+import com.gym.crm.monitoring.MonitoringService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -14,14 +15,15 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "User API", description = "Endpoints for user login and password modifications")
 public class UserController {
 
-    @Autowired
-    private GymFacade gymFacade;
+    @Autowired private GymFacade gymFacade;
+    @Autowired private MonitoringService monitoringService; // Injecting custom Prometheus metrics
 
     @GetMapping("/login")
     @Operation(summary = "Login authentication check")
     public ResponseEntity<Void> login(
             @RequestAttribute("authenticatedUser") String authUser,
             @RequestAttribute("authenticatedPass") String authPass) {
+        monitoringService.incrementLoginAttempts(); // Increments login attempts metric
         return ResponseEntity.ok().build();
     }
 

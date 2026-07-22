@@ -4,6 +4,7 @@ import com.gym.crm.dto.*;
 import com.gym.crm.facade.GymFacade;
 import com.gym.crm.model.Trainee;
 import com.gym.crm.model.User;
+import com.gym.crm.monitoring.MonitoringService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -21,12 +22,14 @@ import java.util.stream.Collectors;
 @Tag(name = "Trainee API", description = "Endpoints for managing trainee profiles")
 public class TraineeController {
 
-    @Autowired
-    private GymFacade gymFacade;
+    @Autowired private GymFacade gymFacade;
+    @Autowired private MonitoringService monitoringService; // Injecting custom Prometheus metrics
 
     @PostMapping
     @Operation(summary = "Register a new Trainee")
     public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody TraineeRegistrationRequest request) {
+        monitoringService.incrementRegistrations(); // Increments registration metric
+
         User user = new User();
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());

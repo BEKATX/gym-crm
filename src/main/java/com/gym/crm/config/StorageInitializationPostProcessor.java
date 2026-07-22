@@ -8,9 +8,10 @@ import com.gym.crm.model.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeansException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.ApplicationContextAware;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
@@ -22,31 +23,35 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 
 @Component
-public class StorageInitializationPostProcessor implements BeanPostProcessor {
+public class StorageInitializationPostProcessor implements BeanPostProcessor, ApplicationContextAware {
     private static final Logger log = LoggerFactory.getLogger(StorageInitializationPostProcessor.class);
 
     @Value("${storage.init.file}")
     private String initFilePath;
 
-    private TraineeDAO traineeDAO;
-    private TrainingTypeDAO trainingTypeDAO;
-    private PlatformTransactionManager transactionManager;
+    private ApplicationContext context;
 
-    @Autowired public void setTraineeDAO(TraineeDAO traineeDAO) { this.traineeDAO = traineeDAO; }
-    @Autowired public void setTrainingTypeDAO(TrainingTypeDAO trainingTypeDAO) { this.trainingTypeDAO = trainingTypeDAO; }
-    @Autowired public void setTransactionManager(PlatformTransactionManager transactionManager) { this.transactionManager = transactionManager; }
+    @Override
+    public void setApplicationContext(ApplicationContext applicationContext) throws BeansException {
+        this.context = applicationContext; // Capture context to fetch beans lazily
+    }
 
     @Override
     public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
-        // Run database initialization after the Transaction Manager bean is ready
-        if ("transactionManager".equals(beanName)) {
+        // Trigger initialization only when the gymFacade is fully ready (bypasses all Boot lifecycle conflicts)
+        if ("gymFacade".equals(beanName)) {
             log.info("Initializing relational database from file: {}", initFilePath);
+
+            PlatformTransactionManager transactionManager = context.getBean(PlatformTransactionManager.class);
+            TraineeDAO traineeDAO = context.getBean(TraineeDAO.class);
+            TrainingTypeDAO trainingTypeDAO = context.getBean(TrainingTypeDAO.class);
+
             TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
             transactionTemplate.execute(new TransactionCallbackWithoutResult() {
                 @Override
                 protected void doInTransactionWithoutResult(TransactionStatus status) {
                     try {
-                        // 1. Load default training types (Requirement 12)
+                        // 1. Load default training types
                         if (trainingTypeDAO.findAll().isEmpty()) {
                             String[] types = {"Yoga", "Fitness", "Zumba", "Cardio", "Strength"};
                             for (String typeName : types) {

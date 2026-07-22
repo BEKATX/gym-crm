@@ -12,6 +12,7 @@
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <spring.version>6.2.18</spring.version>
+        <spring-boot.version>3.3.11</spring-boot.version>
         <hibernate.version>6.4.4.Final</hibernate.version>
         <logback.version>1.5.25</logback.version>
         <junit.version>5.10.0</junit.version>
@@ -24,12 +25,12 @@
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot</artifactId>
-                <version>3.3.11</version>
+                <version>${spring-boot.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-autoconfigure</artifactId>
-                <version>3.3.11</version>
+                <version>${spring-boot.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -54,14 +55,21 @@
             <version>${spring.version}</version>
         </dependency>
 
-        <!-- Jackson for JSON parsing (Upgraded to 2.18.8 to fix WS-2026-0003 on jackson-core) -->
+        <!-- Spring Boot Actuator -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+            <version>${spring-boot.version}</version>
+        </dependency>
+
+        <!-- Jackson for JSON parsing -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
             <version>2.18.8</version>
         </dependency>
 
-        <!-- Overriding transitive dependency of commons-lang3 to 3.18.0 to fix CVE-2025-48924 -->
+        <!-- Overriding transitive dependency of commons-lang3 -->
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
@@ -80,7 +88,7 @@
             <version>3.0.2</version>
         </dependency>
 
-        <!-- Springdoc OpenAPI (Swagger UI for Spring 6/Jakarta EE) -->
+        <!-- Springdoc OpenAPI -->
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
@@ -113,7 +121,7 @@
             <version>${logback.version}</version>
         </dependency>
 
-        <!-- Servlet API (provided by the container) -->
+        <!-- Servlet API -->
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>
@@ -121,27 +129,37 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- JSON Path for MockMvc JSON assertions (Resolves NoClassDefFoundError) -->
-        <dependency>
-            <groupId>com.jayway.jsonpath</groupId>
-            <artifactId>json-path</artifactId>
-            <version>3.0.0</version>
-            <scope>test</scope>
-        </dependency>
-
-        <!-- Glassfish Unified Expression Language for Jakarta Validation (Resolves HV000183) -->
+        <!-- Glassfish UEL -->
         <dependency>
             <groupId>org.glassfish</groupId>
             <artifactId>jakarta.el</artifactId>
             <version>4.0.2</version>
         </dependency>
 
-        <!-- Testing -->
+        <!-- Testing Dependencies -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <version>${spring-boot.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.jayway.jsonpath</groupId>
+            <artifactId>json-path</artifactId>
+            <version>3.0.0</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>${junit.version}</version>
             <scope>test</scope>
+        </dependency>
+        <!-- Force download HikariCP Connection Pool (Resolves NoSuchBeanDefinitionException) -->
+        <dependency>
+            <groupId>com.zaxxer</groupId>
+            <artifactId>HikariCP</artifactId>
+            <version>5.1.0</version>
         </dependency>
         <dependency>
             <groupId>org.mockito</groupId>
@@ -155,7 +173,6 @@
             <version>${spring.version}</version>
             <scope>test</scope>
         </dependency>
-        <!-- Hamcrest for MockMvc JSON assertions -->
         <dependency>
             <groupId>org.hamcrest</groupId>
             <artifactId>hamcrest</artifactId>

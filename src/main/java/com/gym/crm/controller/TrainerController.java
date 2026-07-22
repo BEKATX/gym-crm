@@ -4,6 +4,7 @@ import com.gym.crm.dto.*;
 import com.gym.crm.facade.GymFacade;
 import com.gym.crm.model.Trainer;
 import com.gym.crm.model.User;
+import com.gym.crm.monitoring.MonitoringService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -21,19 +22,20 @@ import java.util.stream.Collectors;
 @Tag(name = "Trainer API", description = "Endpoints for managing trainer profiles")
 public class TrainerController {
 
-    @Autowired
-    private GymFacade gymFacade;
+    @Autowired private GymFacade gymFacade;
+    @Autowired private MonitoringService monitoringService; // Injecting custom Prometheus metrics
 
     @PostMapping
     @Operation(summary = "Register a new Trainer")
     public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody TrainerRegistrationRequest request) {
+        monitoringService.incrementRegistrations(); // Increments registration metric
+
         User user = new User();
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
 
         Trainer trainer = new Trainer();
         trainer.setUser(user);
-        // Map specialization as a dummy type; the service layer will resolve it properly
         com.gym.crm.model.TrainingType type = new com.gym.crm.model.TrainingType();
         type.setTrainingTypeName(request.getSpecialization());
         trainer.setSpecialization(type);
