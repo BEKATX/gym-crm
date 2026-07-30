@@ -30,7 +30,7 @@ class TrainerControllerTest {
     private MockMvc mockMvc;
 
     @Mock private GymFacade gymFacade;
-    @Mock private MonitoringService monitoringService; // Mocked
+    @Mock private MonitoringService monitoringService;
 
     @InjectMocks private TrainerController trainerController;
 
@@ -57,7 +57,7 @@ class TrainerControllerTest {
         Trainer trainer = new Trainer();
         User user = new User();
         user.setUsername("Jane.Smith");
-        user.setPassword("pass");
+        user.setRawPassword("pass"); // Mock raw transient password
         trainer.setUser(user);
         TrainingType type = new TrainingType();
         type.setTrainingTypeName("Yoga");

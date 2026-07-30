@@ -3,7 +3,10 @@ package com.gym.crm.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gym.crm.dto.*;
 import com.gym.crm.facade.GymFacade;
-import com.gym.crm.model.*; // This imports Trainer, Trainee, User, and Training!
+import com.gym.crm.model.Trainee;
+import com.gym.crm.model.Trainer;
+import com.gym.crm.model.Training;
+import com.gym.crm.model.User;
 import com.gym.crm.monitoring.MonitoringService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,7 +34,7 @@ class TraineeControllerTest {
     private MockMvc mockMvc;
 
     @Mock private GymFacade gymFacade;
-    @Mock private MonitoringService monitoringService; // Mocked
+    @Mock private MonitoringService monitoringService;
 
     @InjectMocks private TraineeController traineeController;
 
@@ -57,7 +60,7 @@ class TraineeControllerTest {
         Trainee trainee = new Trainee();
         User user = new User();
         user.setUsername("John.Doe");
-        user.setPassword("pass");
+        user.setRawPassword("pass"); // Mock raw transient password
         trainee.setUser(user);
 
         when(gymFacade.createTrainee(any(Trainee.class))).thenReturn(trainee);

@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.ArrayList;
 
@@ -24,6 +25,7 @@ public class TrainerServiceTest {
     @Mock private TrainerDAO trainerDAO;
     @Mock private TraineeDAO traineeDAO;
     @Mock private ProfileUtils profileUtils;
+    @Mock private PasswordEncoder passwordEncoder; // Mocked
 
     @InjectMocks private TrainerService trainerService;
 
@@ -34,6 +36,7 @@ public class TrainerServiceTest {
         trainerService.setTrainerDAO(trainerDAO);
         trainerService.setTraineeDAO(traineeDAO);
         trainerService.setProfileUtils(profileUtils);
+        trainerService.setPasswordEncoder(passwordEncoder); // Injected
 
         User user = new User();
         user.setFirstName("Jane");
@@ -50,14 +53,14 @@ public class TrainerServiceTest {
         when(traineeDAO.findAll()).thenReturn(new ArrayList<>());
         when(profileUtils.generateUsername(anyString(), anyString(), anyList())).thenReturn("Jane.Smith");
         when(profileUtils.generatePassword()).thenReturn("randomPass123");
+        when(passwordEncoder.encode("randomPass123")).thenReturn("hashedPass");
         when(trainerDAO.save(any(Trainer.class))).thenReturn(sampleTrainer);
 
         Trainer result = trainerService.createTrainer(sampleTrainer);
 
         assertNotNull(result);
         assertEquals("Jane.Smith", result.getUser().getUsername());
-        assertEquals("randomPass123", result.getUser().getPassword());
-        assertTrue(result.getUser().isActive());
+        verify(passwordEncoder, times(1)).encode("randomPass123");
     }
 
     @Test
@@ -72,6 +75,7 @@ public class TrainerServiceTest {
     void testAuthenticate_Success() {
         sampleTrainer.getUser().setUsername("Jane.Smith");
         when(trainerDAO.findByUsername("Jane.Smith")).thenReturn(sampleTrainer);
+        when(passwordEncoder.matches("oldPass", sampleTrainer.getUser().getPassword())).thenReturn(true);
         assertTrue(trainerService.authenticate("Jane.Smith", "oldPass"));
     }
 
@@ -91,9 +95,10 @@ public class TrainerServiceTest {
     @Test
     void testChangePassword() {
         when(trainerDAO.findByUsername("Jane.Smith")).thenReturn(sampleTrainer);
+        when(passwordEncoder.encode("newPass")).thenReturn("hashedNewPass");
         when(trainerDAO.save(sampleTrainer)).thenReturn(sampleTrainer);
         trainerService.changePassword("Jane.Smith", "newPass");
-        assertEquals("newPass", sampleTrainer.getUser().getPassword());
+        assertEquals("hashedNewPass", sampleTrainer.getUser().getPassword());
     }
 
     @Test

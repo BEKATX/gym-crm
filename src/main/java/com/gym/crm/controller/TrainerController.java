@@ -25,10 +25,11 @@ public class TrainerController {
     @Autowired private GymFacade gymFacade;
     @Autowired private MonitoringService monitoringService; // Injecting custom Prometheus metrics
 
+    // ... inside TrainerController.java ...
     @PostMapping
     @Operation(summary = "Register a new Trainer")
     public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody TrainerRegistrationRequest request) {
-        monitoringService.incrementRegistrations(); // Increments registration metric
+        monitoringService.incrementRegistrations();
 
         User user = new User();
         user.setFirstName(request.getFirstName());
@@ -41,7 +42,8 @@ public class TrainerController {
         trainer.setSpecialization(type);
 
         Trainer saved = gymFacade.createTrainer(trainer);
-        return ResponseEntity.ok(new RegistrationResponse(saved.getUser().getUsername(), saved.getUser().getPassword()));
+        // Correctly retrieves the transient unhashed password for the response
+        return ResponseEntity.ok(new RegistrationResponse(saved.getUser().getUsername(), saved.getUser().getRawPassword()));
     }
 
     @GetMapping("/{username}")

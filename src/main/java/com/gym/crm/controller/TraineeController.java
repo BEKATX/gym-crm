@@ -28,7 +28,7 @@ public class TraineeController {
     @PostMapping
     @Operation(summary = "Register a new Trainee")
     public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody TraineeRegistrationRequest request) {
-        monitoringService.incrementRegistrations(); // Increments registration metric
+        monitoringService.incrementRegistrations();
 
         User user = new User();
         user.setFirstName(request.getFirstName());
@@ -40,7 +40,8 @@ public class TraineeController {
         trainee.setAddress(request.getAddress());
 
         Trainee saved = gymFacade.createTrainee(trainee);
-        return ResponseEntity.ok(new RegistrationResponse(saved.getUser().getUsername(), saved.getUser().getPassword()));
+        // Correctly retrieves the transient unhashed password for the response
+        return ResponseEntity.ok(new RegistrationResponse(saved.getUser().getUsername(), saved.getUser().getRawPassword()));
     }
 
     @GetMapping("/{username}")
