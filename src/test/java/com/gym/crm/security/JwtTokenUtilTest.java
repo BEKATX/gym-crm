@@ -5,7 +5,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class JwtTokenUtilTest {
 
-    private final JwtTokenUtil jwtTokenUtil = new JwtTokenUtil();
+    // Fixed: we pass a secure mock key to satisfy the constructor settings (Resolves compile error)
+    private final JwtTokenUtil jwtTokenUtil = new JwtTokenUtil(
+            "mySuperSecretKeyThatIsAtLeast256BitsLongAndSecureToSatisfyHS256AlgorithmRule"
+    );
 
     @Test
     void testTokenGenerationAndValidation() {

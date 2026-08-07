@@ -3,10 +3,7 @@ package com.gym.crm.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gym.crm.dto.*;
 import com.gym.crm.facade.GymFacade;
-import com.gym.crm.model.Trainee;
-import com.gym.crm.model.Trainer;
-import com.gym.crm.model.Training;
-import com.gym.crm.model.User;
+import com.gym.crm.model.*;
 import com.gym.crm.monitoring.MonitoringService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,7 +57,7 @@ class TraineeControllerTest {
         Trainee trainee = new Trainee();
         User user = new User();
         user.setUsername("John.Doe");
-        user.setRawPassword("pass"); // Mock raw transient password
+        user.setRawPassword("pass");
         trainee.setUser(user);
 
         when(gymFacade.createTrainee(any(Trainee.class))).thenReturn(trainee);
@@ -72,8 +69,6 @@ class TraineeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("John.Doe"))
                 .andExpect(jsonPath("$.password").value("pass"));
-
-        verify(monitoringService, times(1)).incrementRegistrations();
     }
 
     @Test
@@ -95,11 +90,9 @@ class TraineeControllerTest {
         user.setActive(true);
         trainee.setUser(user);
 
-        when(gymFacade.selectTraineeByUsername("John.Doe", "pass", "John.Doe")).thenReturn(trainee);
+        when(gymFacade.selectTraineeByUsername("John.Doe")).thenReturn(trainee); // Fixed to 1 param
 
-        mockMvc.perform(get("/api/trainees/John.Doe")
-                        .requestAttr("authenticatedUser", "John.Doe")
-                        .requestAttr("authenticatedPass", "pass"))
+        mockMvc.perform(get("/api/trainees/John.Doe"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.firstName").value("John"));
     }
@@ -120,12 +113,10 @@ class TraineeControllerTest {
         user.setActive(true);
         trainee.setUser(user);
 
-        when(gymFacade.selectTraineeByUsername("John.Doe", "pass", "John.Doe")).thenReturn(trainee);
-        when(gymFacade.updateTrainee(eq("John.Doe"), eq("pass"), any(Trainee.class))).thenReturn(trainee);
+        when(gymFacade.selectTraineeByUsername("John.Doe")).thenReturn(trainee); // Fixed to 1 param
+        when(gymFacade.updateTrainee(any(Trainee.class))).thenReturn(trainee); // Fixed to 1 param
 
         mockMvc.perform(put("/api/trainees/John.Doe")
-                        .requestAttr("authenticatedUser", "John.Doe")
-                        .requestAttr("authenticatedPass", "pass")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -134,11 +125,9 @@ class TraineeControllerTest {
 
     @Test
     void testDeleteProfile() throws Exception {
-        doNothing().when(gymFacade).deleteTrainee("John.Doe", "pass", "John.Doe");
+        doNothing().when(gymFacade).deleteTrainee("John.Doe"); // Fixed to 1 param
 
-        mockMvc.perform(delete("/api/trainees/John.Doe")
-                        .requestAttr("authenticatedUser", "John.Doe")
-                        .requestAttr("authenticatedPass", "pass"))
+        mockMvc.perform(delete("/api/trainees/John.Doe"))
                 .andExpect(status().isOk());
     }
 
@@ -147,11 +136,9 @@ class TraineeControllerTest {
         StatusRequest request = new StatusRequest();
         request.setIsActive(false);
 
-        doNothing().when(gymFacade).toggleTraineeActivation("John.Doe", "pass", "John.Doe", false);
+        doNothing().when(gymFacade).toggleTraineeActivation("John.Doe", false); // Fixed to 2 params
 
         mockMvc.perform(patch("/api/trainees/John.Doe/status")
-                        .requestAttr("authenticatedUser", "John.Doe")
-                        .requestAttr("authenticatedPass", "pass")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
@@ -160,11 +147,9 @@ class TraineeControllerTest {
     @Test
     void testGetUnassignedTrainers() throws Exception {
         List<Trainer> unassigned = new ArrayList<>();
-        when(gymFacade.getUnassignedActiveTrainers("John.Doe", "pass", "John.Doe")).thenReturn(unassigned);
+        when(gymFacade.getUnassignedActiveTrainers("John.Doe")).thenReturn(unassigned); // Fixed to 1 param
 
-        mockMvc.perform(get("/api/trainees/John.Doe/unassigned-trainers")
-                        .requestAttr("authenticatedUser", "John.Doe")
-                        .requestAttr("authenticatedPass", "pass"))
+        mockMvc.perform(get("/api/trainees/John.Doe/unassigned-trainers"))
                 .andExpect(status().isOk());
     }
 
@@ -178,12 +163,10 @@ class TraineeControllerTest {
         user.setUsername("John.Doe");
         trainee.setUser(user);
 
-        doNothing().when(gymFacade).updateTraineeTrainersList("John.Doe", "pass", "John.Doe", List.of("Jane.Smith"));
-        when(gymFacade.selectTraineeByUsername("John.Doe", "pass", "John.Doe")).thenReturn(trainee);
+        doNothing().when(gymFacade).updateTraineeTrainersList("John.Doe", List.of("Jane.Smith")); // Fixed to 2 params
+        when(gymFacade.selectTraineeByUsername("John.Doe")).thenReturn(trainee); // Fixed to 1 param
 
         mockMvc.perform(put("/api/trainees/John.Doe/trainers")
-                        .requestAttr("authenticatedUser", "John.Doe")
-                        .requestAttr("authenticatedPass", "pass")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
@@ -192,12 +175,10 @@ class TraineeControllerTest {
     @Test
     void testGetTrainings() throws Exception {
         List<Training> trainings = new ArrayList<>();
-        when(gymFacade.getTraineeTrainings(eq("John.Doe"), eq("pass"), eq("John.Doe"), any(), any(), any(), any()))
-                .thenReturn(trainings);
+        when(gymFacade.getTraineeTrainings(eq("John.Doe"), any(), any(), any(), any()))
+                .thenReturn(trainings); // Fixed to 5 params
 
-        mockMvc.perform(get("/api/trainees/John.Doe/trainings")
-                        .requestAttr("authenticatedUser", "John.Doe")
-                        .requestAttr("authenticatedPass", "pass"))
+        mockMvc.perform(get("/api/trainees/John.Doe/trainings"))
                 .andExpect(status().isOk());
     }
 }

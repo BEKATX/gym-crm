@@ -23,9 +23,8 @@ import java.util.stream.Collectors;
 public class TrainerController {
 
     @Autowired private GymFacade gymFacade;
-    @Autowired private MonitoringService monitoringService; // Injecting custom Prometheus metrics
+    @Autowired private MonitoringService monitoringService;
 
-    // ... inside TrainerController.java ...
     @PostMapping
     @Operation(summary = "Register a new Trainer")
     public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody TrainerRegistrationRequest request) {
@@ -42,18 +41,13 @@ public class TrainerController {
         trainer.setSpecialization(type);
 
         Trainer saved = gymFacade.createTrainer(trainer);
-        // Correctly retrieves the transient unhashed password for the response
         return ResponseEntity.ok(new RegistrationResponse(saved.getUser().getUsername(), saved.getUser().getRawPassword()));
     }
 
     @GetMapping("/{username}")
     @Operation(summary = "Get Trainer profile details")
-    public ResponseEntity<TrainerProfileResponse> getProfile(
-            @RequestAttribute("authenticatedUser") String authUser,
-            @RequestAttribute("authenticatedPass") String authPass,
-            @PathVariable("username") String username) {
-
-        Trainer trainer = gymFacade.selectTrainerByUsername(authUser, authPass, username);
+    public ResponseEntity<TrainerProfileResponse> getProfile(@PathVariable("username") String username) {
+        Trainer trainer = gymFacade.selectTrainerByUsername(username);
         if (trainer == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(mapToProfileResponse(trainer));
     }
@@ -61,44 +55,38 @@ public class TrainerController {
     @PutMapping("/{username}")
     @Operation(summary = "Update Trainer profile")
     public ResponseEntity<TrainerProfileResponse> updateProfile(
-            @RequestAttribute("authenticatedUser") String authUser,
-            @RequestAttribute("authenticatedPass") String authPass,
             @PathVariable("username") String username,
             @Valid @RequestBody TrainerUpdateRequest request) {
 
-        Trainer trainer = gymFacade.selectTrainerByUsername(authUser, authPass, username);
+        Trainer trainer = gymFacade.selectTrainerByUsername(username);
         if (trainer == null) return ResponseEntity.notFound().build();
 
         trainer.getUser().setFirstName(request.getFirstName());
         trainer.getUser().setLastName(request.getLastName());
         trainer.getUser().setActive(request.getIsActive());
 
-        Trainer updated = gymFacade.updateTrainer(authUser, authPass, trainer);
+        Trainer updated = gymFacade.updateTrainer(trainer);
         return ResponseEntity.ok(mapToProfileResponse(updated));
     }
 
     @PatchMapping("/{username}/status")
     @Operation(summary = "Activate/De-activate Trainer profile")
     public ResponseEntity<Void> toggleStatus(
-            @RequestAttribute("authenticatedUser") String authUser,
-            @RequestAttribute("authenticatedPass") String authPass,
             @PathVariable("username") String username,
             @Valid @RequestBody StatusRequest request) {
-        gymFacade.toggleTrainerActivation(authUser, authPass, username, request.getIsActive());
+        gymFacade.toggleTrainerActivation(username, request.getIsActive());
         return ResponseEntity.ok().build();
     }
 
     @GetMapping("/{username}/trainings")
     @Operation(summary = "Get Trainer trainings list")
     public ResponseEntity<List<TrainingResponse>> getTrainings(
-            @RequestAttribute("authenticatedUser") String authUser,
-            @RequestAttribute("authenticatedPass") String authPass,
             @PathVariable("username") String username,
             @RequestParam(value = "periodFrom", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") Date fromDate,
             @RequestParam(value = "periodTo", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") Date toDate,
             @RequestParam(value = "traineeName", required = false) String traineeName) {
 
-        List<TrainingResponse> list = gymFacade.getTrainerTrainings(authUser, authPass, username, fromDate, toDate, traineeName)
+        List<TrainingResponse> list = gymFacade.getTrainerTrainings(username, fromDate, toDate, traineeName)
                 .stream().map(t -> new TrainingResponse(
                         t.getTrainingName(),
                         t.getTrainingDate(),

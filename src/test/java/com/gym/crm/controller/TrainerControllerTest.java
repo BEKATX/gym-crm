@@ -57,7 +57,7 @@ class TrainerControllerTest {
         Trainer trainer = new Trainer();
         User user = new User();
         user.setUsername("Jane.Smith");
-        user.setRawPassword("pass"); // Mock raw transient password
+        user.setRawPassword("pass");
         trainer.setUser(user);
         TrainingType type = new TrainingType();
         type.setTrainingTypeName("Yoga");
@@ -88,11 +88,9 @@ class TrainerControllerTest {
         type.setTrainingTypeName("Yoga");
         trainer.setSpecialization(type);
 
-        when(gymFacade.selectTrainerByUsername("Jane.Smith", "pass", "Jane.Smith")).thenReturn(trainer);
+        when(gymFacade.selectTrainerByUsername("Jane.Smith")).thenReturn(trainer); // Fixed to 1 param
 
-        mockMvc.perform(get("/api/trainers/Jane.Smith")
-                        .requestAttr("authenticatedUser", "Jane.Smith")
-                        .requestAttr("authenticatedPass", "pass"))
+        mockMvc.perform(get("/api/trainers/Jane.Smith"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.firstName").value("Jane"));
     }
@@ -116,12 +114,10 @@ class TrainerControllerTest {
         type.setTrainingTypeName("Yoga");
         trainer.setSpecialization(type);
 
-        when(gymFacade.selectTrainerByUsername("Jane.Smith", "pass", "Jane.Smith")).thenReturn(trainer);
-        when(gymFacade.updateTrainer(eq("Jane.Smith"), eq("pass"), any(Trainer.class))).thenReturn(trainer);
+        when(gymFacade.selectTrainerByUsername("Jane.Smith")).thenReturn(trainer); // Fixed to 1 param
+        when(gymFacade.updateTrainer(any(Trainer.class))).thenReturn(trainer); // Fixed to 1 param
 
         mockMvc.perform(put("/api/trainers/Jane.Smith")
-                        .requestAttr("authenticatedUser", "Jane.Smith")
-                        .requestAttr("authenticatedPass", "pass")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -133,11 +129,9 @@ class TrainerControllerTest {
         StatusRequest request = new StatusRequest();
         request.setIsActive(false);
 
-        doNothing().when(gymFacade).toggleTrainerActivation("Jane.Smith", "pass", "Jane.Smith", false);
+        doNothing().when(gymFacade).toggleTrainerActivation("Jane.Smith", false); // Fixed to 2 params
 
         mockMvc.perform(patch("/api/trainers/Jane.Smith/status")
-                        .requestAttr("authenticatedUser", "Jane.Smith")
-                        .requestAttr("authenticatedPass", "pass")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
@@ -146,12 +140,10 @@ class TrainerControllerTest {
     @Test
     void testGetTrainings() throws Exception {
         List<Training> list = new ArrayList<>();
-        when(gymFacade.getTrainerTrainings(eq("Jane.Smith"), eq("pass"), eq("Jane.Smith"), any(), any(), any()))
-                .thenReturn(list);
+        when(gymFacade.getTrainerTrainings(eq("Jane.Smith"), any(), any(), any()))
+                .thenReturn(list); // Fixed to 4 params
 
-        mockMvc.perform(get("/api/trainers/Jane.Smith/trainings")
-                        .requestAttr("authenticatedUser", "Jane.Smith")
-                        .requestAttr("authenticatedPass", "pass"))
+        mockMvc.perform(get("/api/trainers/Jane.Smith/trainings"))
                 .andExpect(status().isOk());
     }
 }

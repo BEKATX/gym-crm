@@ -22,15 +22,20 @@ public class LoggingFilter implements Filter {
         HttpServletRequest req = (HttpServletRequest) request;
         HttpServletResponse res = (HttpServletResponse) response;
 
-        // 1. Transaction level logging (MDC transactionId propagation)
         String txId = req.getHeader("X-Transaction-ID");
         if (txId == null || txId.isEmpty()) {
             txId = UUID.randomUUID().toString();
         }
         MDC.put("transactionId", txId);
 
-        // 2. Specific Rest call details
-        log.info("REST Request - Method: {}, URI: {}, Query: {}", req.getMethod(), req.getRequestURI(), req.getQueryString());
+        // Security check: Redact query strings containing credentials (login/password endpoints)
+        String query = req.getQueryString();
+        String path = req.getRequestURI();
+        if (path.contains("/login") || path.contains("/password")) {
+            query = "[REDACTED]";
+        }
+
+        log.info("REST Request - Method: {}, URI: {}, Query: {}", req.getMethod(), req.getRequestURI(), query);
 
         try {
             chain.doFilter(request, response);

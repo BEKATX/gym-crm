@@ -2,6 +2,8 @@ package com.gym.crm.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gym.crm.dto.ChangePasswordRequest;
+import com.gym.crm.dto.LoginRequest;
+import com.gym.crm.dto.RegistrationResponse;
 import com.gym.crm.facade.GymFacade;
 import com.gym.crm.monitoring.MonitoringService;
 import com.gym.crm.security.JwtTokenUtil;
@@ -49,22 +51,25 @@ class UserControllerTest {
 
     @Test
     void testLogin_Success() throws Exception {
-        // Wrap with lenient() to bypass Mockito strict stubbing checks
-        lenient().when(loginAttemptService.isBlocked("John.Doe")).thenReturn(false);
-        lenient().when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class))).thenReturn(null);
-        lenient().when(jwtTokenUtil.generateToken("John.Doe")).thenReturn("fakeToken");
-        lenient().doNothing().when(monitoringService).incrementLoginAttempts();
+        LoginRequest request = new LoginRequest();
+        request.setUsername("John.Doe");
+        request.setPassword("pass");
 
-        mockMvc.perform(get("/api/users/login")
-                        .param("username", "John.Doe")
-                        .param("password", "pass"))
+        when(loginAttemptService.isBlocked("John.Doe")).thenReturn(false);
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class))).thenReturn(null);
+        when(jwtTokenUtil.generateToken("John.Doe")).thenReturn("fakeToken");
+        doNothing().when(monitoringService).incrementLoginAttempts();
+
+        mockMvc.perform(post("/api/users/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("John.Doe"))
                 .andExpect(jsonPath("$.password").value("fakeToken"));
     }
 
     private void mockSecurityContext() {
-        // Mocks Spring Security Context (Resolves NullPointerException)
+        // Mocks Security Context to resolve NPE
         Authentication authentication = mock(Authentication.class);
         SecurityContext securityContext = mock(SecurityContext.class);
         when(securityContext.getAuthentication()).thenReturn(authentication);
@@ -81,7 +86,7 @@ class UserControllerTest {
         request.setOldPassword("oldPass");
         request.setNewPassword("newPass");
 
-        doNothing().when(gymFacade).changeTraineePassword("John.Doe", "oldPass", "newPass");
+        doNothing().when(gymFacade).changeTraineePassword("John.Doe", "newPass"); // Fixed to 2 params
 
         mockMvc.perform(put("/api/users/password")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -99,7 +104,7 @@ class UserControllerTest {
         request.setNewPassword("newPass");
 
         doThrow(new SecurityException("Invalid credentials")).when(gymFacade)
-                .changeTraineePassword("John.Doe", "oldPass", "newPass");
+                .changeTraineePassword("John.Doe", "newPass"); // Fixed to 2 params
 
         mockMvc.perform(put("/api/users/password")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -118,7 +123,7 @@ class UserControllerTest {
         request.setNewPassword("newPass");
 
         doThrow(new IllegalArgumentException("Validation error")).when(gymFacade)
-                .changeTraineePassword("John.Doe", "oldPass", "newPass");
+                .changeTraineePassword("John.Doe", "newPass"); // Fixed to 2 params
 
         mockMvc.perform(put("/api/users/password")
                         .contentType(MediaType.APPLICATION_JSON)

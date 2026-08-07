@@ -1,10 +1,12 @@
 package com.gym.crm.controller;
 
 import com.gym.crm.dto.ChangePasswordRequest;
+import com.gym.crm.dto.LoginRequest;
 import com.gym.crm.dto.RegistrationResponse;
 import com.gym.crm.facade.GymFacade;
 import com.gym.crm.security.JwtTokenUtil;
 import com.gym.crm.security.LoginAttemptService;
+import com.gym.crm.monitoring.MonitoringService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -24,37 +26,35 @@ public class UserController {
     @Autowired private AuthenticationManager authenticationManager;
     @Autowired private JwtTokenUtil jwtTokenUtil;
     @Autowired private LoginAttemptService loginAttemptService;
+    @Autowired private MonitoringService monitoringService;
 
-    // Requirement 3 & 6: Login functionality returning a JWT Bearer Token
-    @GetMapping("/login")
+    // Converted to POST with JSON body (Protects credentials and logs - Note 2)
+    @PostMapping("/login")
     @Operation(summary = "Login and receive a JWT Bearer Token")
-    public ResponseEntity<RegistrationResponse> login(
-            @RequestParam("username") String username,
-            @RequestParam("password") String password) {
+    public ResponseEntity<RegistrationResponse> login(@Valid @RequestBody LoginRequest request) {
+        monitoringService.incrementLoginAttempts();
 
-        // Brute-force protection: check if blocked before attempting auth
-        if (loginAttemptService.isBlocked(username)) {
+        if (loginAttemptService.isBlocked(request.getUsername())) {
             throw new SecurityException("User is temporarily blocked for 5 minutes due to 3 failed attempts.");
         }
 
         try {
-            authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(username, password));
+            authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword()));
         } catch (Exception e) {
             throw new SecurityException("Authentication failed: Invalid credentials!");
         }
 
-        String token = jwtTokenUtil.generateToken(username);
+        String token = jwtTokenUtil.generateToken(request.getUsername());
         return ResponseEntity.ok()
                 .header("Authorization", "Bearer " + token)
-                .body(new RegistrationResponse(username, token));
+                .body(new RegistrationResponse(request.getUsername(), token));
     }
 
     @PutMapping("/password")
     @Operation(summary = "Change user password")
     public ResponseEntity<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
-        // Automatically extracts the currently authenticated user from SecurityContext!
-        String authUser = SecurityContextHolder.getContext().getAuthentication().getName();
-        gymFacade.changeTraineePassword(authUser, request.getOldPassword(), request.getNewPassword());
+        String authUser = SecurityContextHolder.getContext().getAuthentication().getName(); // Extracted securely
+        gymFacade.changeTraineePassword(authUser, request.getNewPassword());
         return ResponseEntity.ok().build();
     }
 }

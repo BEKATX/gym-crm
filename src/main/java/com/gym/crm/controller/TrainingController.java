@@ -27,11 +27,7 @@ public class TrainingController {
 
     @PostMapping("/trainings")
     @Operation(summary = "Add a new training session")
-    public ResponseEntity<Void> addTraining(
-            @RequestAttribute("authenticatedUser") String authUser,
-            @RequestAttribute("authenticatedPass") String authPass,
-            @Valid @RequestBody TrainingRequest request) {
-
+    public ResponseEntity<Void> addTraining(@Valid @RequestBody TrainingRequest request) {
         Training training = new Training();
         training.setTrainingName(request.getTrainingName());
         training.setTrainingDate(request.getTrainingDate());
@@ -49,20 +45,16 @@ public class TrainingController {
         trainer.setUser(trainerUser);
         training.setTrainer(trainer);
 
-        // Standard stub for trainingType; service layer handles mapping
         TrainingType dummyType = new TrainingType();
         training.setTrainingType(dummyType);
 
-        gymFacade.createTraining(authUser, authPass, training);
+        gymFacade.createTraining(training);
         return ResponseEntity.ok().build();
     }
 
     @GetMapping("/training-types")
     @Operation(summary = "Get all available training types")
-    public ResponseEntity<List<TrainingTypeResponse>> getTrainingTypes(
-            @RequestAttribute("authenticatedUser") String authUser,
-            @RequestAttribute("authenticatedPass") String authPass) {
-
+    public ResponseEntity<List<TrainingTypeResponse>> getTrainingTypes() {
         List<TrainingTypeResponse> list = trainingTypeDAO.findAll().stream()
                 .map(t -> new TrainingTypeResponse(t.getTrainingTypeName(), t.getId()))
                 .collect(Collectors.toList());

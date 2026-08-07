@@ -2,6 +2,8 @@ package com.gym.crm.config;
 
 import com.gym.crm.security.JwtRequestFilter;
 import com.gym.crm.security.CustomUserDetailsService;
+import com.gym.crm.security.CustomLogoutHandler;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -21,20 +23,25 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.List;
 
 @Configuration
-@EnableWebSecurity // Requirement 1 & 7
+@EnableWebSecurity
 public class SecurityConfig {
 
     private final JwtRequestFilter jwtRequestFilter;
     private final CustomUserDetailsService userDetailsService;
+    private final CustomLogoutHandler customLogoutHandler;
 
-    public SecurityConfig(JwtRequestFilter jwtRequestFilter, CustomUserDetailsService userDetailsService) {
+    @Value("${jwt.allowed-origins}")
+    private List<String> allowedOrigins;
+
+    public SecurityConfig(JwtRequestFilter jwtRequestFilter, CustomUserDetailsService userDetailsService, CustomLogoutHandler customLogoutHandler) {
         this.jwtRequestFilter = jwtRequestFilter;
         this.userDetailsService = userDetailsService;
+        this.customLogoutHandler = customLogoutHandler;
     }
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder(); // Requirement 2: Salt and hashing
+        return new BCryptPasswordEncoder();
     }
 
     @Bean
@@ -45,28 +52,23 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                .csrf(csrf -> csrf.disable()) // Stateless APIs don't need CSRF
-                .cors(cors -> cors.configurationSource(corsConfigurationSource())) // Requirement 7: CORS
+                .csrf(csrf -> csrf.disable())
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
-                        // Allow public profile registration
                         .requestMatchers(HttpMethod.POST, "/api/trainees").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/trainers").permitAll()
-                        // Allow public login (which issues the JWT token)
-                        .requestMatchers("/api/users/login").permitAll()
-                        // Allow public Swagger documentation
+                        .requestMatchers(HttpMethod.POST, "/api/users/login").permitAll() // Login converted to POST
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        // All other endpoints require authentication
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .userDetailsService(userDetailsService)
-                // Configure logout (Requirement 5)
                 .logout(logout -> logout
                         .logoutUrl("/api/users/logout")
+                        .addLogoutHandler(customLogoutHandler) // Custom Token Blacklist Handler
                         .logoutSuccessHandler((req, res, auth) -> res.setStatus(200))
                 );
 
-        // Add our custom JWT Token Interceptor filter (Requirement 6)
         http.addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
@@ -75,7 +77,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("*")); // Permissive CORS
+        configuration.setAllowedOrigins(allowedOrigins); // Restricted CORS Origins
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Transaction-ID"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

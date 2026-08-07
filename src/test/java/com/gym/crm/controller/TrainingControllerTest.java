@@ -58,11 +58,9 @@ class TrainingControllerTest {
         request.setTrainingDate(new Date());
         request.setTrainingDuration(60);
 
-        when(gymFacade.createTraining(eq("user"), eq("pass"), any(Training.class))).thenReturn(new Training());
+        when(gymFacade.createTraining(any(Training.class))).thenReturn(new Training()); // Fixed to 1 param
 
         mockMvc.perform(post("/api/trainings")
-                        .requestAttr("authenticatedUser", "user")
-                        .requestAttr("authenticatedPass", "pass")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
@@ -78,9 +76,7 @@ class TrainingControllerTest {
 
         when(trainingTypeDAO.findAll()).thenReturn(list);
 
-        mockMvc.perform(get("/api/training-types")
-                        .requestAttr("authenticatedUser", "user")
-                        .requestAttr("authenticatedPass", "pass"))
+        mockMvc.perform(get("/api/training-types"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].trainingType").value("Yoga"));
     }
