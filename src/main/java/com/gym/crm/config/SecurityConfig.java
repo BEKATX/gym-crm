@@ -30,7 +30,7 @@ public class SecurityConfig {
     private final CustomUserDetailsService userDetailsService;
     private final CustomLogoutHandler customLogoutHandler;
 
-    @Value("${jwt.allowed-origins}")
+    @Value("${jwt.allowed-origins:http://localhost:8080,http://localhost:8081,http://localhost:3000,http://localhost:4200}")
     private List<String> allowedOrigins;
 
     public SecurityConfig(JwtRequestFilter jwtRequestFilter, CustomUserDetailsService userDetailsService, CustomLogoutHandler customLogoutHandler) {
@@ -55,10 +55,13 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
+                        // Public endpoints (No Auth Required)
                         .requestMatchers(HttpMethod.POST, "/api/trainees").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/trainers").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/users/login").permitAll() // Login converted to POST
-                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/users/login").permitAll()
+                        // Public Swagger & Error handlers (Resolves masked 403 blocks - Note 3)
+                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll() // ADDED "/error"
+                        // All other API endpoints require authentication
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

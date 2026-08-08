@@ -8,15 +8,17 @@ import com.gym.crm.model.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeansException;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
+import org.springframework.core.env.Environment;
+import org.springframework.security.crypto.password.PasswordEncoder; // Added
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallbackWithoutResult;
 import org.springframework.transaction.support.TransactionTemplate;
+
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -25,9 +27,6 @@ import java.io.InputStreamReader;
 @Component
 public class StorageInitializationPostProcessor implements BeanPostProcessor, ApplicationContextAware {
     private static final Logger log = LoggerFactory.getLogger(StorageInitializationPostProcessor.class);
-
-    @Value("${storage.init.file}")
-    private String initFilePath;
 
     private ApplicationContext context;
 
@@ -40,11 +39,16 @@ public class StorageInitializationPostProcessor implements BeanPostProcessor, Ap
     public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
         // Trigger initialization only when the gymFacade is fully ready (bypasses all Boot lifecycle conflicts)
         if ("gymFacade".equals(beanName)) {
+            // LAZY FETCH PROPERTY: Bypasses early-boot @Value placeholder resolution conflicts
+            Environment env = context.getEnvironment();
+            String initFilePath = env.getProperty("storage.init.file", "data.csv");
+
             log.info("Initializing relational database from file: {}", initFilePath);
 
             PlatformTransactionManager transactionManager = context.getBean(PlatformTransactionManager.class);
             TraineeDAO traineeDAO = context.getBean(TraineeDAO.class);
             TrainingTypeDAO trainingTypeDAO = context.getBean(TrainingTypeDAO.class);
+            PasswordEncoder passwordEncoder = context.getBean(PasswordEncoder.class); // Lazy fetch (resolves early boot lockouts)
 
             TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
             transactionTemplate.execute(new TransactionCallbackWithoutResult() {
@@ -74,7 +78,9 @@ public class StorageInitializationPostProcessor implements BeanPostProcessor, Ap
                                         user.setFirstName(parts[0].trim());
                                         user.setLastName(parts[1].trim());
                                         user.setUsername(parts[0].trim() + "." + parts[1].trim());
-                                        user.setPassword("initPass123");
+
+                                        // FIXED: Hash the initial password with BCrypt so Spring Security can authenticate it (Resolves 401)
+                                        user.setPassword(passwordEncoder.encode("initPass123"));
                                         user.setActive(true);
 
                                         Trainee trainee = new Trainee();
@@ -83,7 +89,7 @@ public class StorageInitializationPostProcessor implements BeanPostProcessor, Ap
                                     }
                                 }
                                 reader.close();
-                                log.info("Successfully populated H2 database with initial trainees.");
+                                log.info("Successfully populated database with initial trainees.");
                             }
                         }
                     } catch (Exception e) {

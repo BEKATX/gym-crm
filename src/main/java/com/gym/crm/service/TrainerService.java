@@ -2,7 +2,9 @@ package com.gym.crm.service;
 
 import com.gym.crm.dao.TraineeDAO;
 import com.gym.crm.dao.TrainerDAO;
+import com.gym.crm.dao.TrainingTypeDAO; // Added
 import com.gym.crm.model.Trainer;
+import com.gym.crm.model.TrainingType; // Added
 import com.gym.crm.util.ProfileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,16 +23,25 @@ public class TrainerService {
 
     private TrainerDAO trainerDAO;
     private TraineeDAO traineeDAO;
+    private TrainingTypeDAO trainingTypeDAO; // Added
     private ProfileUtils profileUtils;
     private PasswordEncoder passwordEncoder;
 
     @Autowired public void setTrainerDAO(TrainerDAO trainerDAO) { this.trainerDAO = trainerDAO; }
     @Autowired public void setTraineeDAO(TraineeDAO traineeDAO) { this.traineeDAO = traineeDAO; }
+    @Autowired public void setTrainingTypeDAO(TrainingTypeDAO trainingTypeDAO) { this.trainingTypeDAO = trainingTypeDAO; } // Added
     @Autowired public void setProfileUtils(ProfileUtils profileUtils) { this.profileUtils = profileUtils; }
     @Autowired public void setPasswordEncoder(PasswordEncoder passwordEncoder) { this.passwordEncoder = passwordEncoder; }
 
     public Trainer createTrainer(Trainer trainer) {
         log.info("Creating Trainer profile for: {} {}", trainer.getUser().getFirstName(), trainer.getUser().getLastName());
+
+        // FIXED: Resolve the transient specialization from the database first (Resolves TransientPropertyValueException) (Requirement 12)
+        TrainingType spec = trainingTypeDAO.findByName(trainer.getSpecialization().getTrainingTypeName());
+        if (spec == null) {
+            throw new IllegalArgumentException("Invalid training specialization: " + trainer.getSpecialization().getTrainingTypeName());
+        }
+        trainer.setSpecialization(spec);
 
         List<String> allUsernames = new ArrayList<>();
         trainerDAO.findAll().forEach(t -> allUsernames.add(t.getUser().getUsername()));
@@ -42,10 +53,9 @@ public class TrainerService {
                 allUsernames
         ));
 
-        // Requirement 2: Salt and hashing
         String rawPassword = profileUtils.generatePassword();
-        trainer.getUser().setRawPassword(rawPassword); // Kept transiently in memory for response
-        trainer.getUser().setPassword(passwordEncoder.encode(rawPassword)); // Saved hashed to DB
+        trainer.getUser().setRawPassword(rawPassword);
+        trainer.getUser().setPassword(passwordEncoder.encode(rawPassword));
         trainer.getUser().setActive(true);
 
         return trainerDAO.save(trainer);
@@ -53,6 +63,13 @@ public class TrainerService {
 
     public Trainer updateTrainer(Trainer trainer) {
         log.info("Updating Trainer profile: {}", trainer.getUser().getUsername());
+
+        // Ensure specialization is attached on update
+        TrainingType spec = trainingTypeDAO.findByName(trainer.getSpecialization().getTrainingTypeName());
+        if (spec != null) {
+            trainer.setSpecialization(spec);
+        }
+
         return trainerDAO.save(trainer);
     }
 

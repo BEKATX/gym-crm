@@ -3,7 +3,6 @@ package com.gym.crm.service;
 import com.gym.crm.dao.TraineeDAO;
 import com.gym.crm.dao.TrainerDAO;
 import com.gym.crm.dao.TrainingDAO;
-import com.gym.crm.dao.TrainingTypeDAO;
 import com.gym.crm.model.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +16,7 @@ import java.util.Date;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -25,7 +25,7 @@ class TrainingServiceTest {
     @Mock private TrainingDAO trainingDAO;
     @Mock private TraineeDAO traineeDAO;
     @Mock private TrainerDAO trainerDAO;
-    @Mock private TrainingTypeDAO trainingTypeDAO;
+    @Mock private com.gym.crm.client.WorkloadFeignClient workloadFeignClient;
 
     @InjectMocks private TrainingService trainingService;
 
@@ -36,7 +36,7 @@ class TrainingServiceTest {
         trainingService.setTrainingDAO(trainingDAO);
         trainingService.setTraineeDAO(traineeDAO);
         trainingService.setTrainerDAO(trainerDAO);
-        trainingService.setTrainingTypeDAO(trainingTypeDAO);
+        trainingService.setWorkloadFeignClient(workloadFeignClient);
 
         User traineeUser = new User();
         traineeUser.setUsername("John.Doe");
@@ -47,9 +47,9 @@ class TrainingServiceTest {
         trainerUser.setUsername("Jane.Smith");
         Trainer trainer = new Trainer();
         trainer.setUser(trainerUser);
-
         TrainingType type = new TrainingType();
         type.setTrainingTypeName("Yoga");
+        trainer.setSpecialization(type);
 
         training = new Training();
         training.setId(1L);
@@ -63,7 +63,6 @@ class TrainingServiceTest {
     void testCreateTraining() {
         when(traineeDAO.findByUsername("John.Doe")).thenReturn(training.getTrainee());
         when(trainerDAO.findByUsername("Jane.Smith")).thenReturn(training.getTrainer());
-        when(trainingTypeDAO.findByName("Yoga")).thenReturn(training.getTrainingType());
         when(trainingDAO.save(training)).thenReturn(training);
 
         Training result = trainingService.createTraining(training);

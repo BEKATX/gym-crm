@@ -9,6 +9,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.env.Environment;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
 import java.lang.reflect.Field;
@@ -26,6 +28,8 @@ class StorageInitializationPostProcessorTest {
     @Mock private PlatformTransactionManager transactionManager;
     @Mock private TransactionStatus transactionStatus;
     @Mock private ApplicationContext context;
+    @Mock private Environment environment;
+    @Mock private PasswordEncoder passwordEncoder; // Mocked
     @Mock private GymFacade gymFacade;
 
     @InjectMocks
@@ -33,23 +37,23 @@ class StorageInitializationPostProcessorTest {
 
     @Test
     void testPostProcessorLoadsFile() throws Exception {
-        // Set properties manually via reflection
-        Field pathField = StorageInitializationPostProcessor.class.getDeclaredField("initFilePath");
-        pathField.setAccessible(true);
-        pathField.set(postProcessor, "data.csv");
-
         Field contextField = StorageInitializationPostProcessor.class.getDeclaredField("context");
         contextField.setAccessible(true);
         contextField.set(postProcessor, context);
 
-        // Mock lazy lookups from context
+        // Mock lazy lookups from context and environment
+        when(context.getEnvironment()).thenReturn(environment);
+        when(environment.getProperty("storage.init.file", "data.csv")).thenReturn("data.csv");
+
         when(context.getBean(PlatformTransactionManager.class)).thenReturn(transactionManager);
         when(context.getBean(TraineeDAO.class)).thenReturn(traineeDAO);
         when(context.getBean(TrainingTypeDAO.class)).thenReturn(trainingTypeDAO);
+        when(context.getBean(PasswordEncoder.class)).thenReturn(passwordEncoder); // Mocked lookup
 
         when(transactionManager.getTransaction(any())).thenReturn(transactionStatus);
         when(trainingTypeDAO.findAll()).thenReturn(new ArrayList<>());
         when(traineeDAO.findAll()).thenReturn(new ArrayList<>());
+        when(passwordEncoder.encode(anyString())).thenReturn("hashed");
 
         Object returnedBean = postProcessor.postProcessAfterInitialization(gymFacade, "gymFacade");
 

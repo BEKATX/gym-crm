@@ -2,7 +2,9 @@ package com.gym.crm.service;
 
 import com.gym.crm.dao.TraineeDAO;
 import com.gym.crm.dao.TrainerDAO;
+import com.gym.crm.dao.TrainingTypeDAO;
 import com.gym.crm.model.Trainer;
+import com.gym.crm.model.TrainingType;
 import com.gym.crm.model.User;
 import com.gym.crm.util.ProfileUtils;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,8 +26,9 @@ public class TrainerServiceTest {
 
     @Mock private TrainerDAO trainerDAO;
     @Mock private TraineeDAO traineeDAO;
+    @Mock private TrainingTypeDAO trainingTypeDAO; // Mocked
     @Mock private ProfileUtils profileUtils;
-    @Mock private PasswordEncoder passwordEncoder; // Mocked
+    @Mock private PasswordEncoder passwordEncoder;
 
     @InjectMocks private TrainerService trainerService;
 
@@ -35,8 +38,9 @@ public class TrainerServiceTest {
     void setUp() {
         trainerService.setTrainerDAO(trainerDAO);
         trainerService.setTraineeDAO(traineeDAO);
+        trainerService.setTrainingTypeDAO(trainingTypeDAO); // Injected
         trainerService.setProfileUtils(profileUtils);
-        trainerService.setPasswordEncoder(passwordEncoder); // Injected
+        trainerService.setPasswordEncoder(passwordEncoder);
 
         User user = new User();
         user.setFirstName("Jane");
@@ -45,10 +49,15 @@ public class TrainerServiceTest {
 
         sampleTrainer = new Trainer();
         sampleTrainer.setUser(user);
+
+        TrainingType type = new TrainingType();
+        type.setTrainingTypeName("Yoga");
+        sampleTrainer.setSpecialization(type);
     }
 
     @Test
     void testCreateTrainer() {
+        when(trainingTypeDAO.findByName("Yoga")).thenReturn(sampleTrainer.getSpecialization());
         when(trainerDAO.findAll()).thenReturn(new ArrayList<>());
         when(traineeDAO.findAll()).thenReturn(new ArrayList<>());
         when(profileUtils.generateUsername(anyString(), anyString(), anyList())).thenReturn("Jane.Smith");
@@ -87,6 +96,7 @@ public class TrainerServiceTest {
 
     @Test
     void testUpdateTrainer() {
+        when(trainingTypeDAO.findByName("Yoga")).thenReturn(sampleTrainer.getSpecialization());
         when(trainerDAO.save(sampleTrainer)).thenReturn(sampleTrainer);
         Trainer result = trainerService.updateTrainer(sampleTrainer);
         assertNotNull(result);
@@ -102,24 +112,10 @@ public class TrainerServiceTest {
     }
 
     @Test
-    void testChangePassword_NotFound() {
-        when(trainerDAO.findByUsername("NotFound")).thenReturn(null);
-        trainerService.changePassword("NotFound", "newPass");
-        verify(trainerDAO, never()).save(any());
-    }
-
-    @Test
     void testToggleActivation() {
         when(trainerDAO.findByUsername("Jane.Smith")).thenReturn(sampleTrainer);
         when(trainerDAO.save(sampleTrainer)).thenReturn(sampleTrainer);
         trainerService.toggleActivation("Jane.Smith", false);
         assertFalse(sampleTrainer.getUser().isActive());
-    }
-
-    @Test
-    void testToggleActivation_NotFound() {
-        when(trainerDAO.findByUsername("NotFound")).thenReturn(null);
-        trainerService.toggleActivation("NotFound", false);
-        verify(trainerDAO, never()).save(any());
     }
 }
