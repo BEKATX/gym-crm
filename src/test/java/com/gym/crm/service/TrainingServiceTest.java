@@ -3,14 +3,19 @@ package com.gym.crm.service;
 import com.gym.crm.dao.TraineeDAO;
 import com.gym.crm.dao.TrainerDAO;
 import com.gym.crm.dao.TrainingDAO;
-import com.gym.crm.model.*;
+import com.gym.crm.model.Trainee;
+import com.gym.crm.model.Trainer;
+import com.gym.crm.model.Training;
+import com.gym.crm.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.jms.core.JmsTemplate;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -25,18 +30,23 @@ class TrainingServiceTest {
     @Mock private TrainingDAO trainingDAO;
     @Mock private TraineeDAO traineeDAO;
     @Mock private TrainerDAO trainerDAO;
-    @Mock private com.gym.crm.client.WorkloadFeignClient workloadFeignClient;
+    @Mock private JmsTemplate jmsTemplate;
 
     @InjectMocks private TrainingService trainingService;
 
     private Training training;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         trainingService.setTrainingDAO(trainingDAO);
         trainingService.setTraineeDAO(traineeDAO);
         trainingService.setTrainerDAO(trainerDAO);
-        trainingService.setWorkloadFeignClient(workloadFeignClient);
+        trainingService.setJmsTemplate(jmsTemplate);
+
+        // FIXED: Inject the private workloadQueue field manually using reflection to avoid NullPointer issues
+        Field field = TrainingService.class.getDeclaredField("workloadQueue");
+        field.setAccessible(true);
+        field.set(trainingService, "trainer-workload-queue");
 
         User traineeUser = new User();
         traineeUser.setUsername("John.Doe");
@@ -47,16 +57,12 @@ class TrainingServiceTest {
         trainerUser.setUsername("Jane.Smith");
         Trainer trainer = new Trainer();
         trainer.setUser(trainerUser);
-        TrainingType type = new TrainingType();
-        type.setTrainingTypeName("Yoga");
-        trainer.setSpecialization(type);
 
         training = new Training();
         training.setId(1L);
         training.setTrainingName("Yoga Class");
         training.setTrainee(trainee);
         training.setTrainer(trainer);
-        training.setTrainingType(type);
     }
 
     @Test
@@ -68,6 +74,7 @@ class TrainingServiceTest {
         Training result = trainingService.createTraining(training);
         assertNotNull(result);
         verify(trainingDAO, times(1)).save(training);
+        verify(jmsTemplate, times(1)).convertAndSend(anyString(), any(Object.class), any());
     }
 
     @Test

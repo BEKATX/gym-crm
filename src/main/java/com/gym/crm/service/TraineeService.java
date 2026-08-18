@@ -4,18 +4,22 @@ import com.gym.crm.dao.TraineeDAO;
 import com.gym.crm.dao.TrainerDAO;
 import com.gym.crm.model.Trainee;
 import com.gym.crm.model.Trainer;
+import com.gym.crm.model.Training;
 import com.gym.crm.util.ProfileUtils;
-import com.gym.crm.client.WorkloadFeignClient;
-import com.gym.crm.client.dto.TrainerWorkloadRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jms.core.JmsTemplate; // Standard Spring JMS
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @Transactional
@@ -26,13 +30,16 @@ public class TraineeService {
     private TrainerDAO trainerDAO;
     private ProfileUtils profileUtils;
     private PasswordEncoder passwordEncoder;
-    private WorkloadFeignClient workloadFeignClient; // Added
+    private JmsTemplate jmsTemplate;
+
+    @Value("${jms.queue.workload}")
+    private String workloadQueue;
 
     @Autowired public void setTraineeDAO(TraineeDAO traineeDAO) { this.traineeDAO = traineeDAO; }
     @Autowired public void setTrainerDAO(TrainerDAO trainerDAO) { this.trainerDAO = trainerDAO; }
     @Autowired public void setProfileUtils(ProfileUtils profileUtils) { this.profileUtils = profileUtils; }
     @Autowired public void setPasswordEncoder(PasswordEncoder passwordEncoder) { this.passwordEncoder = passwordEncoder; }
-    @Autowired public void setWorkloadFeignClient(WorkloadFeignClient workloadFeignClient) { this.workloadFeignClient = workloadFeignClient; } // Added
+    @Autowired public void setJmsTemplate(JmsTemplate jmsTemplate) { this.jmsTemplate = jmsTemplate; }
 
     public Trainee createTrainee(Trainee trainee) {
         log.info("Creating Trainee profile for: {} {}", trainee.getUser().getFirstName(), trainee.getUser().getLastName());
@@ -64,21 +71,27 @@ public class TraineeService {
         log.info("Deleting Trainee profile by username: {}", username);
         Trainee trainee = traineeDAO.findByUsername(username);
         if (trainee != null) {
-            // Trigger Trainer Workload Downstream DELETE updates for each of their trainings before deleting (Requirement 5 specifics)
-            for (com.gym.crm.model.Training t : trainee.getTrainings()) {
+            // Trigger Trainer Workload Downstream DELETE updates via JMS (Requirement 5 specifics)
+            for (Training t : trainee.getTrainings()) {
                 try {
-                    TrainerWorkloadRequest req = new TrainerWorkloadRequest(
-                            t.getTrainer().getUser().getUsername(),
-                            t.getTrainer().getUser().getFirstName(),
-                            t.getTrainer().getUser().getLastName(),
-                            t.getTrainer().getUser().isActive(),
-                            t.getTrainingDate(),
-                            t.getTrainingDuration(),
-                            "DELETE"
-                    );
-                    workloadFeignClient.updateWorkload(req);
+                    Map<String, Object> payload = new HashMap<>();
+                    payload.put("username", t.getTrainer().getUser().getUsername());
+                    payload.put("firstName", t.getTrainer().getUser().getFirstName());
+                    payload.put("lastName", t.getTrainer().getUser().getLastName());
+                    payload.put("isActive", t.getTrainer().getUser().isActive());
+                    payload.put("trainingDate", t.getTrainingDate());
+                    payload.put("trainingDuration", t.getTrainingDuration());
+                    payload.put("actionType", "DELETE");
+
+                    jmsTemplate.convertAndSend(workloadQueue, payload, message -> {
+                        String txId = MDC.get("transactionId");
+                        if (txId != null) {
+                            message.setStringProperty("transactionId", txId);
+                        }
+                        return message;
+                    });
                 } catch (Exception e) {
-                    log.error("Failed to propagate training deletion to workload service during trainee delete", e);
+                    log.error("Failed to publish deletion workload message during trainee delete", e);
                 }
             }
             traineeDAO.delete(trainee);

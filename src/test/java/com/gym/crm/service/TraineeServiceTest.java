@@ -4,6 +4,7 @@ import com.gym.crm.dao.TraineeDAO;
 import com.gym.crm.dao.TrainerDAO;
 import com.gym.crm.model.Trainee;
 import com.gym.crm.model.Trainer;
+import com.gym.crm.model.Training;
 import com.gym.crm.model.User;
 import com.gym.crm.util.ProfileUtils;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,8 +13,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.jms.core.JmsTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,18 +30,26 @@ public class TraineeServiceTest {
     @Mock private TraineeDAO traineeDAO;
     @Mock private TrainerDAO trainerDAO;
     @Mock private ProfileUtils profileUtils;
-    @Mock private PasswordEncoder passwordEncoder; // Mocked
+    @Mock private PasswordEncoder passwordEncoder;
+    @Mock private JmsTemplate jmsTemplate;
 
     @InjectMocks private TraineeService traineeService;
 
+    // KEEP THIS LINE:
     private Trainee sampleTrainee;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         traineeService.setTraineeDAO(traineeDAO);
         traineeService.setTrainerDAO(trainerDAO);
         traineeService.setProfileUtils(profileUtils);
-        traineeService.setPasswordEncoder(passwordEncoder); // Injected
+        traineeService.setPasswordEncoder(passwordEncoder);
+        traineeService.setJmsTemplate(jmsTemplate);
+
+        // FIXED: Inject the private workloadQueue field manually using reflection to avoid NullPointer issues
+        Field field = TraineeService.class.getDeclaredField("workloadQueue");
+        field.setAccessible(true);
+        field.set(traineeService, "trainer-workload-queue");
 
         User user = new User();
         user.setFirstName("John");
@@ -55,7 +66,7 @@ public class TraineeServiceTest {
         when(trainerDAO.findAll()).thenReturn(new ArrayList<>());
         when(profileUtils.generateUsername(anyString(), anyString(), anyList())).thenReturn("John.Doe");
         when(profileUtils.generatePassword()).thenReturn("randomPass123");
-        when(passwordEncoder.encode("randomPass123")).thenReturn("hashedPass"); // Mock behavior
+        when(passwordEncoder.encode("randomPass123")).thenReturn("hashedPass");
         when(traineeDAO.save(any(Trainee.class))).thenReturn(sampleTrainee);
 
         Trainee result = traineeService.createTrainee(sampleTrainee);
@@ -77,7 +88,7 @@ public class TraineeServiceTest {
     void testAuthenticate_Success() {
         sampleTrainee.getUser().setUsername("John.Doe");
         when(traineeDAO.findByUsername("John.Doe")).thenReturn(sampleTrainee);
-        when(passwordEncoder.matches("oldPass", sampleTrainee.getUser().getPassword())).thenReturn(true); // Mock matches
+        when(passwordEncoder.matches("oldPass", sampleTrainee.getUser().getPassword())).thenReturn(true);
         assertTrue(traineeService.authenticate("John.Doe", "oldPass"));
     }
 
@@ -89,12 +100,25 @@ public class TraineeServiceTest {
 
     @Test
     void testDeleteTraineeByUsername() {
+        List<Training> trainings = new ArrayList<>();
+        Training t = new Training();
+        t.setTrainingDate(new java.util.Date());
+        t.setTrainingDuration(60);
+        Trainer trainer = new Trainer();
+        User trainerUser = new User();
+        trainerUser.setUsername("Jane.Smith");
+        trainer.setUser(trainerUser);
+        t.setTrainer(trainer);
+        trainings.add(t);
+        sampleTrainee.setTrainings(trainings);
+
         when(traineeDAO.findByUsername("John.Doe")).thenReturn(sampleTrainee);
         doNothing().when(traineeDAO).delete(sampleTrainee);
 
         traineeService.deleteTraineeByUsername("John.Doe");
 
         verify(traineeDAO, times(1)).delete(sampleTrainee);
+        verify(jmsTemplate, times(1)).convertAndSend(anyString(), any(), any());
     }
 
     @Test
